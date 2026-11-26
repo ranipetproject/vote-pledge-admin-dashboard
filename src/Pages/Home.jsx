@@ -1,158 +1,134 @@
-import React, { useState } from 'react'
+import React, { useMemo } from 'react'
+import { FaUsers, FaStar, FaBook, FaCalendarDay, FaMale, FaFemale } from 'react-icons/fa'
 import Navbar from '../Components/Navbar'
-import DataProgress from '../Components/DataProgress'
-import FilterBtn from '../Components/FilterBtn'
-import PledgeItem from '../Components/PledgeItem'
-import { useFilterPledge } from '../hooks/useFilterPledge'
+import { Card, StatCard, BarList, GenderStackList, ColumnChart } from '../Components/Charts'
+import { useDashboard } from '../hooks/useVisitors'
+
+const fmt = (n) => Number(n || 0).toLocaleString('en-IN')
+
+// [{ key, gender, visitors }] -> [{ label, Male, Female, Transgender }]
+const pivotGender = (rows = [], key) => {
+    const map = new Map()
+    rows.forEach((r) => {
+        const label = r[key]
+        if (!map.has(label)) map.set(label, { label, total: 0 })
+        const o = map.get(label)
+        o[r.gender] = (o[r.gender] || 0) + Number(r.visitors)
+        o.total += Number(r.visitors)
+    })
+    return [...map.values()]
+}
+
+const toBars = (rows = [], key) => rows.map((r) => ({ label: r[key] ?? 'Not given', value: Number(r.visitors) }))
 
 function Home() {
+    const { data, isLoading, error, dataUpdatedAt } = useDashboard()
 
-    const filtersConfig = [
-        { type: "dropdown", label: "gender", options: ["male", "female", "trans"] },
-        { type: "dropdown", label: "age", options: ["18-25", "26-40", "40+"] },
-        { type: "button", label: "rural" },
-        { type: "button", label: "urban" },
-        { type: "dropdown", label: "category", options: ["College/Institution", "SHG Members", "General Public", "Industries Employee", "Government Employees"] },
-        { type: "dropdown", label: "Completion", options: ["Completed", "Not Completed"] },
-        { type: "dropdown", label: "first_time_voter", options: ["YES", "NO"] },
-        {
-            type: "dropdown", label: "ulb", options: [
-                "Ammoor TP", "Kalavai TP", "Kaveripakkam TP", "Nemili TP", "Panapakkam TP",
-                "Thakkolam TP", "Thimiri TP", "Vilapakkam TP", "Arakkonam MP", "Arcot MP",
-                "Melvisharam MP", "Ranipet MP", "Sholinghur MP", "Wallajah MP"
-            ]
-        },
-        {
-            type: "dropdown", label: "block", options: [
-                "Arakkonam", "Arcot", "Kaveripakkam", "Nemili", "Sholingur", "Thimiri", "Walaja"
-            ]
-        },
-        {
-            type: "dropdown", label: "constituency", options: [
-                "Arakkonam", "Sholingur", "Ranipet", "Arcot", "Katpadi"
-            ]
-        }
-    ]
+    const ageRows = useMemo(
+        () => pivotGender(data?.ageGender, 'age_group').sort((a, b) => a.label.localeCompare(b.label))
+            .map((r) => ({ ...r, label: r.label.replace(/^\d\.\s*/, '') })),
+        [data]
+    )
+    const genreRows = useMemo(
+        () => pivotGender(data?.genres, 'genre').sort((a, b) => b.total - a.total),
+        [data]
+    )
+    const daywise = useMemo(
+        () => (data?.daywise || []).map((d) => ({
+            label: new Date(d.visit_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }),
+            value: Number(d.visitors),
+        })),
+        [data]
+    )
 
-    const [filters, setFilters] = useState({})
-    const [page, setPage] = useState(1)
-
-    const handleFilter = (key, value) => {
-        setPage(1) // reset page on filter change
-        setFilters(prev => ({
-            ...prev,
-            [key]: prev[key] === value ? null : value
-        }))
-    }
-
-    const resetFilters = () => {
-        setFilters({})
-        setPage(1)
-    }
-
-    const { data, isLoading, error } = useFilterPledge(filters, page)
+    const s = data?.summary || {}
 
     return (
         <>
             <Navbar />
-
             <div className='p-3 sm:p-5 flex flex-col bg-gray-100 min-h-screen gap-4'>
 
-                <DataProgress />
-
-                <div className='bg-white p-3 sm:p-5 rounded-2xl flex gap-3 overflow-x-auto sm:flex-wrap'>
-
-                    {filtersConfig.map((f, index) => {
-
-                        if (f.type === "button") {
-                            return (
-                                <FilterBtn
-                                    key={index}
-                                    label={f.label}
-                                    active={filters.area_type === f.label}
-                                    onClick={() => handleFilter("area_type", f.label)}
-                                />
-                            )
-                        }
-
-                        if (f.type === "dropdown") {
-                            return (
-                                <select
-                                    key={index}
-                                    value={filters[f.label] || ""}
-                                    className="px-3 py-2 rounded-xl bg-blue-100 text-blue-700 outline-0 min-w-[140px]"
-                                    onChange={(e) => handleFilter(f.label, e.target.value)}
-                                >
-                                    <option value="">Select {f.label}</option>
-                                    {f.options.map((opt, i) => (
-                                        <option key={i} value={opt}>{opt}</option>
-                                    ))}
-                                </select>
-                            )
-                        }
-
-                        return null
-                    })}
-
-                    {Object.keys(filters).length > 0 && (
-                        <button
-                            onClick={resetFilters}
-                            className='px-4 py-2 bg-red-100 text-red-600 rounded-xl hover:bg-red-200 whitespace-nowrap'
-                        >
-                            Reset
-                        </button>
+                <div className='flex flex-wrap justify-between items-baseline gap-2'>
+                    <h1 className='text-xl sm:text-2xl font-bold text-gray-900'>புத்தகத் திருவிழா – டாஷ்போர்டு / Book Fair Dashboard</h1>
+                    {dataUpdatedAt > 0 && (
+                        <p className='text-xs text-gray-500'>Auto-refresh every 1 min · Last updated {new Date(dataUpdatedAt).toLocaleTimeString('en-IN')}</p>
                     )}
                 </div>
 
-                <div className='bg-white rounded-2xl overflow-hidden'>
+                {isLoading && <p className='p-4'>Loading...</p>}
+                {error && (
+                    <p className='p-4 text-red-600 bg-red-50 rounded-xl'>
+                        Error loading data: {error.message}. (Supabase-ல் SQL setup Run செய்யப்பட்டுள்ளதா என்று சரிபார்க்கவும்)
+                    </p>
+                )}
 
-                    <div className='overflow-x-auto'>
-                        <div className='min-w-[800px] grid grid-cols-8 gap-6 sm:gap-10 p-3 sm:p-4 bg-white border-b font-semibold text-xs sm:text-sm'>
-                            <p>NAME</p>
-                            <p>AGE</p>
-                            <p>GENDER</p>
-                            <p>AREA TYPE</p>
-                            <p>BLOCK</p>
-                            <p>CATEGORY</p>
-                            <p>CONSTITUENCY</p>
-                            <p>STATUS</p>
+                {data && (
+                    <>
+                        <div className='grid grid-cols-2 lg:grid-cols-3 gap-4'>
+                            <StatCard icon={<FaUsers />} label='மொத்த வருகை / Total Visitors' value={fmt(s.total_visitors)} />
+                            <StatCard icon={<FaCalendarDay />} label='இன்று / Today' value={fmt(s.today)} />
+                            <StatCard icon={<FaMale />} label='ஆண் / Male' value={fmt(s.male)} />
+                            <StatCard icon={<FaFemale />} label='பெண் / Female' value={fmt(s.female)} />
+                            <StatCard icon={<FaBook />} label='வாங்கிய நூல்கள் / Books Bought' value={fmt(s.total_books_bought)} />
+                            <StatCard icon={<FaStar />} label='சராசரி மதிப்பீடு / Avg Rating' value={s.avg_rating ? `${s.avg_rating} / 5` : '-'} />
                         </div>
 
-                        {isLoading && <p className='p-4'>Loading...</p>}
-                        {error && <p className='p-4 text-red-500'>Error Loading data</p>}
+                        <Card title='நாள்வாரி வருகை / Day-wise Footfall'>
+                            <ColumnChart rows={daywise} />
+                        </Card>
 
-                        {!isLoading && data && data.length === 0 && (
-                            <p className='text-center py-5 text-gray-500'>No data found</p>
-                        )}
-
-                        <div className='flex flex-col gap-2 p-2 sm:p-3'>
-                            {data && data.map((p) => (
-                                <PledgeItem key={p.id} p={p} />
-                            ))}
+                        <div className='grid grid-cols-1 lg:grid-cols-2 gap-4'>
+                            <Card title='வயது பிரிவு & பாலினம் / Age Group by Gender'>
+                                <GenderStackList rows={ageRows} />
+                            </Card>
+                            <Card title='விரும்பும் புத்தக வகைகள் / Preferred Book Types' subtitle='By gender · one visitor can choose many types'>
+                                <GenderStackList rows={genreRows} />
+                            </Card>
+                            <Card title='வருகையின் நோக்கம் / Purpose of Visit' subtitle='One visitor can choose many'>
+                                <BarList rows={toBars(data.purpose, 'purpose')} />
+                            </Card>
+                            <Card title='தொழில் / Occupation'>
+                                <BarList rows={toBars(data.occupation, 'occupation')} />
+                            </Card>
+                            <Card title='ஊர் / Where Visitors Came From'>
+                                <BarList rows={toBars(data.location, 'location')} max={25} />
+                            </Card>
+                            <div className='flex flex-col gap-4'>
+                                <Card title='மதிப்பீடு / Rating'>
+                                    <BarList rows={[5, 4, 3, 2, 1].map((n) => ({
+                                        label: '★'.repeat(n),
+                                        value: Number(data.rating?.find((r) => r.rating === n)?.visitors || 0),
+                                    }))} />
+                                </Card>
+                                <Card title='மொழி / Preferred Language'>
+                                    <BarList rows={toBars(data.language, 'language')} />
+                                </Card>
+                            </div>
+                            <Card title='எப்படி அறிந்தனர் / How They Heard'>
+                                <BarList rows={toBars(data.howHeard, 'how_heard')} />
+                            </Card>
                         </div>
 
-                        {/* Pagination Controls */}
-                        <div className='flex justify-center gap-4 p-4'>
-                            <button
-                                onClick={() => setPage(prev => Math.max(prev - 1, 1))}
-                                className='px-4 py-2 bg-gray-200 rounded-lg'
-                            >
-                                Prev
-                            </button>
-
-                            <span className='px-4 py-2'>Page {page}</span>
-
-                            <button
-                                onClick={() => setPage(prev => prev + 1)}
-                                className='px-4 py-2 bg-gray-200 rounded-lg'
-                            >
-                                Next
-                            </button>
-                        </div>
-
-                    </div>
-                </div>
-
+                        <Card title='சமீபத்திய கருத்துகள் / Latest Feedback' subtitle='Latest 25 · full list in Reports → Download Excel'>
+                            {data.feedback?.length ? (
+                                <div className='flex flex-col divide-y'>
+                                    {data.feedback.map((f, i) => (
+                                        <div key={i} className='py-3'>
+                                            <div className='flex flex-wrap gap-x-3 text-xs text-gray-500'>
+                                                <span className='font-semibold text-gray-800'>{f.name}</span>
+                                                <span>{f.age} yrs · {f.gender}</span>
+                                                <span className='text-amber-600'>{'★'.repeat(f.rating || 0)}</span>
+                                                <span>{new Date(f.created_at).toLocaleString('en-IN')}</span>
+                                            </div>
+                                            {f.feedback && <p className='text-sm text-gray-900 mt-1'>{f.feedback}</p>}
+                                            {f.suggestions && <p className='text-sm text-gray-600 mt-1'><b>Suggestion:</b> {f.suggestions}</p>}
+                                        </div>
+                                    ))}
+                                </div>
+                            ) : <p className='text-sm text-gray-400'>இன்னும் கருத்துகள் இல்லை / No feedback yet</p>}
+                        </Card>
+                    </>
+                )}
             </div>
         </>
     )

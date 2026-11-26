@@ -2,11 +2,13 @@ import React, { useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { RiHome2Fill } from "react-icons/ri"
 import { TbReportAnalytics } from "react-icons/tb"
-import { BsBank, BsEar } from "react-icons/bs"
-import { MdOutlineHowToVote } from "react-icons/md"
+import { BsBank } from "react-icons/bs"
+import { FaQrcode } from "react-icons/fa"
 import { RiMenuFoldLine, RiMenuUnfoldLine } from "react-icons/ri"
 import { supabase } from '../Services/Supabase'
 import { IoLogOutOutline } from 'react-icons/io5'
+
+const PUBLIC_SITE_URL = import.meta.env.VITE_PUBLIC_SITE_URL || "https://vote-pledge.vercel.app/"
 
 function SideBar() {
     const navigate = useNavigate()
@@ -14,7 +16,7 @@ function SideBar() {
     const handleLogout = async () => {
         try {
             await supabase.auth.signOut()
-            navigate("/")
+            navigate("/login")
         } catch (error) {
             console.error("Logout failed:", error)
         }
@@ -34,7 +36,7 @@ function SideBar() {
                     <BsBank className='text-2xl shrink-0' />
                     <div className='leading-tight whitespace-nowrap'>
                         <p className='font-extrabold text-lg'>Ranipet</p>
-                        <p className='text-xs text-blue-300'>District Admin</p>
+                        <p className='text-xs text-blue-300'>Book Fair Admin</p>
                     </div>
                 </div>
 
@@ -61,7 +63,7 @@ function SideBar() {
                     <span className='text-xl flex items-center shrink-0'><RiHome2Fill /></span>
                     {!collapsed && (
                         <span className='whitespace-nowrap overflow-hidden transition-all duration-300'>
-                            Home
+                            Dashboard
                         </span>
                     )}
                 </NavLink>
@@ -82,18 +84,18 @@ function SideBar() {
                     )}
                 </NavLink>
                 <a
-                    href="https://www.ranipetpledge.in/"
+                    href={PUBLIC_SITE_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    title="Pledge"
+                    title="Visitor registration page (QR link)"
                     className={`flex items-center gap-3 p-3 rounded-lg text-lg font-medium text-blue-200
                                 hover:bg-blue-800 hover:text-white transition-colors duration-150
                                 ${collapsed ? 'justify-center' : ''}`}
                 >
-                    <span className="text-xl shrink-0"><MdOutlineHowToVote /></span>
+                    <span className="text-xl shrink-0"><FaQrcode /></span>
                     {!collapsed && (
                         <span className="whitespace-nowrap overflow-hidden transition-all duration-300">
-                            Pledge
+                            QR Form
                         </span>
                     )}
                 </a>

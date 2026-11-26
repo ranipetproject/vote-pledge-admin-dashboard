@@ -43,7 +43,7 @@ function Login() {
                 onSubmit={handleLogin}
                 className='bg-white p-8 rounded-2xl shadow w-full max-w-sm flex flex-col gap-4'
             >
-                <h2 className='text-2xl font-bold text-center text-orange-600'>Ranipet District Admin</h2>
+                <h2 className='text-2xl font-bold text-center text-orange-600'>Ranipet Book Fair Admin</h2>
 
                 <input
                     type='email'
